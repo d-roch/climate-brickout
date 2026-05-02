@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Climate Breakout — Save the Planet One Brick at a Time</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Inter:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg: #060a0f;
+    --surface: #0d1520;
+    --surface2: #121e2e;
+    --border: rgba(255,255,255,0.08);
+    --text: #e8f0f8;
+    --muted: #5a7a9a;
+    --accent: #4fc3f7;
+    --gold: #ffd54f;
+    --mono: 'Space Mono', monospace;
+    --sans: 'Inter', sans-serif;
+
+    --c-super:    #6ba8d9;
+    --c-forests:  #90c46a;
+    --c-energy:   #e87a9f;
+    --c-fertilizer:#f5b88a;
+    --c-cdr:      #d4783a;
+    --c-committed:#7a8a7a;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow-x: hidden;
+  }
+
+  /* starfield */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      radial-gradient(1px 1px at 10% 20%, rgba(255,255,255,0.4) 0%, transparent 100%),
+      radial-gradient(1px 1px at 30% 70%, rgba(255,255,255,0.3) 0%, transparent 100%),
+      radial-gradient(1px 1px at 50% 40%, rgba(255,255,255,0.5) 0%, transparent 100%),
+      radial-gradient(1px 1px at 70% 10%, rgba(255,255,255,0.3) 0%, transparent 100%),
+      radial-gradient(1px 1px at 85% 55%, rgba(255,255,255,0.4) 0%, transparent 100%),
+      radial-gradient(1px 1px at 20% 90%, rgba(255,255,255,0.2) 0%, transparent 100%),
+      radial-gradient(1px 1px at 60% 80%, rgba(255,255,255,0.3) 0%, transparent 100%),
+      radial-gradient(1px 1px at 90% 30%, rgba(255,255,255,0.4) 0%, transparent 100%),
+      radial-gradient(1.5px 1.5px at 45% 15%, rgba(79,195,247,0.6) 0%, transparent 100%),
+      radial-gradient(1.5px 1.5px at 75% 65%, rgba(144,196,106,0.5) 0%, transparent 100%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  header {
+    width: 100%;
+    max-width: 680px;
+    padding: 24px 20px 0;
+    position: relative;
+    z-index: 1;
+    text-align: center;
+  }
+
+  .game-title {
+    font-family: var(--mono);
+    font-size: clamp(18px, 4vw, 28px);
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: var(--text);
+    text-transform: uppercase;
+  }
+
+  .game-title span { color: var(--accent); }
+
+  .tagline {
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+
+  /* level selector */
+  .level-tabs {
+    display: flex;
+    gap: 0;
+    margin: 16px auto 0;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    width: fit-content;
+  }
+
+  .level-tab {
+    padding: 8px 20px;
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    background: transparent;
+    color: var(--muted);
+    border: none;
+    border-right: 1px solid var(--border);
+    transition: all 0.2s;
+    letter-spacing: 0.05em;
+  }
+
+  .level-tab:last-child { border-right: none; }
+
+  .level-tab.active {
+    background: var(--accent);
+    color: #000;
+  }
+
+  .level-tab:not(.active):hover {
+    background: var(--surface2);
+    color: var(--text);
+  }
+
+  /* HUD */
+  .hud {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    width: 100%;
+    max-width: 620px;
+    margin: 16px 20px 10px;
+    padding: 0 10px;
+  }
+
+  .hud-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px;
+    text-align: center;
+  }
+
+  .hud-label {
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-family: var(--mono);
+  }
+
+  .hud-value {
+    font-family: var(--mono);
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1.2;
+    margin-top: 2px;
+  }
+
+  .hud-value.accent { color: var(--accent); }
+  .hud-value.gold   { color: var(--gold); }
+  .hud-value.danger { color: #ef5350; }
+
+  /* canvas */
+  .canvas-wrap {
+    position: relative;
+    width: 100%;
+    max-width: 620px;
+    padding: 0 10px;
+  }
+
+  #game-canvas {
+    display: block;
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    cursor: none;
+    touch-action: none;
+    background: var(--bg);
+  }
+
+  /* legend */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    width: 100%;
+    max-width: 620px;
+    padding: 10px 10px 0;
+    justify-content: center;
+  }
+
+  .leg {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+
+  .leg-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  /* temp bar */
+  .temp-bar-wrap {
+    width: 100%;
+    max-width: 620px;
+    padding: 10px 10px 0;
+  }
+
+  .temp-bar-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--muted);
+    font-family: var(--mono);
+    margin-bottom: 4px;
+  }
+
+  .temp-bar-track {
+    height: 6px;
+    background: var(--surface2);
+    border-radius: 3px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+
+  .temp-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #4fc3f7, #66bb6a, #ffd54f);
+    border-radius: 3px;
+    transition: width 0.3s ease;
+    width: 0%;
+  }
+
+  .controls-hint {
+    font-size: 11px;
+    color: var(--muted);
+    text-align: center;
+    padding: 10px 0 20px;
+    font-family: var(--mono);
+    letter-spacing: 0.05em;
+  }
+
+  .controls-hint span { color: var(--accent); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="game-title">Climate <span>Breakout</span></div>
+  <div class="tagline">Break the bricks · Cool the planet · Save the future</div>
+
+  <div class="level-tabs">
+    <button class="level-tab active" onclick="selectLevel(0)">2050</button>
+    <button class="level-tab" onclick="selectLevel(1)">2075</button>
+    <button class="level-tab" onclick="selectLevel(2)">2100</button>
+  </div>
+</header>
+
+<div class="hud">
+  <div class="hud-card">
+    <div class="hud-label">Score</div>
+    <div class="hud-value accent" id="hud-score">0</div>
+  </div>
+  <div class="hud-card">
+    <div class="hud-label">Lives</div>
+    <div class="hud-value" id="hud-lives">♥ ♥ ♥</div>
+  </div>
+  <div class="hud-card">
+    <div class="hud-label">Bricks Left</div>
+    <div class="hud-value gold" id="hud-bricks">—</div>
+  </div>
+  <div class="hud-card">
+    <div class="hud-label">°C Saved</div>
+    <div class="hud-value danger" id="hud-temp">0.00</div>
+  </div>
+</div>
+
+<div class="temp-bar-wrap">
+  <div class="temp-bar-label">
+    <span>warming reduction progress</span>
+    <span id="bar-pct">0%</span>
+  </div>
+  <div class="temp-bar-track"><div class="temp-bar-fill" id="temp-bar"></div></div>
+</div>
+
+<div class="canvas-wrap">
+  <canvas id="game-canvas"></canvas>
+</div>
+
+<div class="legend">
+  <div class="leg"><div class="leg-dot" style="background:var(--c-super)"></div>Superpollutants</div>
+  <div class="leg"><div class="leg-dot" style="background:var(--c-forests)"></div>Forests &amp; Land</div>
+  <div class="leg"><div class="leg-dot" style="background:var(--c-energy)"></div>Energy Transition</div>
+  <div class="leg"><div class="leg-dot" style="background:var(--c-fertilizer)"></div>Fertilizer Optim.</div>
+  <div class="leg"><div class="leg-dot" style="background:var(--c-cdr)"></div>CO₂ Removal</div>
+  <div class="leg"><div class="leg-dot" style="background:var(--c-committed)"></div>Committed (unbreakable)</div>
+</div>
+
+<div class="controls-hint">
+  <span>MOUSE / TOUCH</span> to move &nbsp;·&nbsp; <span>CLICK / TAP</span> to launch
+</div>
+
+<script>
+// ─── LEVEL DATA ───────────────────────────────────────────────────────────────
+// Each level defines brick rows with category info and warming savings
+const LEVELS = [
+  {
+    year: 2050,
+    bau: 2.07,
+    ballSpeed: 3.5,
+    rows: [
+      { cat: 'committed',  label: 'Committed Warming',   color: '#6b7a6b', dark: '#3a4a3a', saving: 0, hp: 2, info: 'Already locked in — cannot be reduced' },
+      { cat: 'committed',  label: 'Committed Warming',   color: '#7a8c7a', dark: '#3a4a3a', saving: 0, hp: 2, info: 'Persists due to long CO₂ atmospheric lifetime' },
+      { cat: 'super',      label: 'Superpollutants',     color: '#6ba8d9', dark: '#3a6a96', saving: 0.04, hp: 1, info: 'HFC phase-down · Methane leaks · Black carbon' },
+      { cat: 'forests',    label: 'Forests & Land',      color: '#90c46a', dark: '#4a7a2a', saving: 0.03, hp: 1, info: 'Deforestation halt · Reforestation programs' },
+      { cat: 'energy',     label: 'Energy Transition',   color: '#e87a9f', dark: '#a0406a', saving: 0.05, hp: 1, info: 'Renewables · Coal phase-out · EV mandates' },
+      { cat: 'fertilizer', label: 'Fertilizer Optim.',   color: '#f5b88a', dark: '#b06a30', saving: 0.02, hp: 1, info: 'Precision agriculture · Nitrification inhibitors' },
+      { cat: 'cdr',        label: 'CO₂ Removal',         color: '#d4783a', dark: '#8a4010', saving: 0.02, hp: 1, info: 'Direct air capture · BECCS · Enhanced weathering' },
+    ],
+    totalSavings: 0.16,
+    desc: 'Near-term interventions — near-term gains'
+  },
+  {
+    year: 2075,
+    bau: 2.58,
+    ballSpeed: 4.2,
+    rows: [
+      { cat: 'committed',  label: 'Committed Warming',   color: '#6b7a6b', dark: '#3a4a3a', saving: 0, hp: 2, info: 'Cannot be removed — thermal inertia' },
+      { cat: 'committed',  label: 'Committed Warming',   color: '#7a8c7a', dark: '#3a4a3a', saving: 0, hp: 2, info: 'Ocean heat absorption delays full warming' },
+      { cat: 'super',      label: 'Superpollutants',     color: '#6ba8d9', dark: '#3a6a96', saving: 0.06, hp: 1, info: 'HFCs largely eliminated · Methane -40%' },
+      { cat: 'super',      label: 'Superpollutants',     color: '#5a9acc', dark: '#3a6a96', saving: 0.06, hp: 1, info: 'Agriculture methane reduced · Black carbon cuts' },
+      { cat: 'forests',    label: 'Forests & Land',      color: '#90c46a', dark: '#4a7a2a', saving: 0.05, hp: 1, info: 'Global reforestation maturing · Peatland restored' },
+      { cat: 'forests',    label: 'Forests & Land',      color: '#80b45a', dark: '#4a7a2a', saving: 0.05, hp: 1, info: 'Soil carbon sequestration · Blue carbon ecosystems' },
+      { cat: 'energy',     label: 'Energy Transition',   color: '#e87a9f', dark: '#a0406a', saving: 0.10, hp: 1, info: '80%+ renewable grid · Buildings electrified' },
+      { cat: 'energy',     label: 'Energy Transition',   color: '#d86a8f', dark: '#a0406a', saving: 0.10, hp: 1, info: 'Transport decarbonised · Green hydrogen scaling' },
+      { cat: 'fertilizer', label: 'Fertilizer Optim.',   color: '#f5b88a', dark: '#b06a30', saving: 0.03, hp: 1, info: 'Precision N₂O controls · Regenerative farming' },
+      { cat: 'cdr',        label: 'CO₂ Removal',         color: '#d4783a', dark: '#8a4010', saving: 0.05, hp: 1, info: 'DAC scales up · BECCS mature · Ocean CDR' },
+    ],
+    totalSavings: 0.50,
+    desc: 'Mid-century ramp-up — compounding effects'
+  },
+  {
+    year: 2100,
+    bau: 3.05,
+    ballSpeed: 5.0,
+    rows: [
+      { cat: 'committed',  label: 'Committed Warming',   color: '#6b7a6b', dark: '#3a4a3a', saving: 0, hp: 3, info: 'Unavoidable floor — physics, not policy' },
+      { cat: 'committed',  label: 'Committed Warming',   color: '#7a8c7a', dark: '#3a4a3a', saving: 0, hp: 3, info: 'Even net-zero leaves residual warming' },
+      { cat: 'super',      label: 'Superpollutants',     color: '#6ba8d9', dark: '#3a6a96', saving: 0.08, hp: 1, info: 'Full Kigali compliance · −0.5°C from HFCs alone' },
+      { cat: 'super',      label: 'Superpollutants',     color: '#5a9acc', dark: '#3a6a96', saving: 0.08, hp: 1, info: 'Methane halved system-wide · N₂O controls' },
+      { cat: 'forests',    label: 'Forests & Land',      color: '#90c46a', dark: '#4a7a2a', saving: 0.07, hp: 1, info: 'Global 1 trillion trees maturing' },
+      { cat: 'forests',    label: 'Forests & Land',      color: '#80b45a', dark: '#4a7a2a', saving: 0.07, hp: 1, info: 'Wetlands restored globally · Mangroves recovered' },
+      { cat: 'energy',     label: 'Energy Transition',   color: '#e87a9f', dark: '#a0406a', saving: 0.15, hp: 1, info: 'Near-100% clean grid in OECD+' },
+      { cat: 'energy',     label: 'Energy Transition',   color: '#d86a8f', dark: '#a0406a', saving: 0.15, hp: 1, info: 'All major economies net-zero by 2060+' },
+      { cat: 'energy',     label: 'Energy Transition',   color: '#c85a7f', dark: '#a0406a', saving: 0.10, hp: 1, info: 'Deep industrial decarbonisation achieved' },
+      { cat: 'fertilizer', label: 'Fertilizer Optim.',   color: '#f5b88a', dark: '#b06a30', saving: 0.04, hp: 1, info: 'Synthetic fertilizer use cut 60%' },
+      { cat: 'cdr',        label: 'CO₂ Removal',         color: '#d4783a', dark: '#8a4010', saving: 0.06, hp: 1, info: 'Gigatonne-scale CDR removes legacy emissions' },
+      { cat: 'cdr',        label: 'CO₂ Removal',         color: '#c06828', dark: '#8a4010', saving: 0.06, hp: 1, info: 'Ocean CDR + enhanced weathering at scale' },
+    ],
+    totalSavings: 0.86,
+    desc: 'End-of-century — everything counts'
+  }
+];
+
+// ─── CANVAS SETUP ─────────────────────────────────────────────────────────────
+const canvas = document.getElementById('game-canvas');
+const ctx    = canvas.getContext('2d');
+let CW = 600, CH = 480;
+canvas.width  = CW;
+canvas.height = CH;
+
+// responsive resize
+function resize() {
+  const wrap = canvas.parentElement;
+  const scale = Math.min(1, (wrap.clientWidth - 20) / CW);
+  canvas.style.width  = (CW * scale) + 'px';
+  canvas.style.height = (CH * scale) + 'px';
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ─── GAME STATE ───────────────────────────────────────────────────────────────
+const BCOLS = 10, BPAD = 4, BTOP = 56;
+const BW = Math.floor((CW - BPAD * (BCOLS + 1)) / BCOLS);
+
+let currentLevel = 0;
+let score        = 0;
+let lives        = 3;
+let tempSaved    = 0;
+let gameState    = 'intro'; // intro | playing | dead | levelclear | gameover | victory
+let bricks       = [];
+let ball         = {};
+let paddle       = {};
+let particles    = [];
+let infoFlash    = null;
+let shakeFrames  = 0;
+let bgPulse      = 0;
+
+// ─── LEVEL INIT ───────────────────────────────────────────────────────────────
+function buildLevel(idx) {
+  const lvl = LEVELS[idx];
+  bricks = [];
+  lvl.rows.forEach((row, ri) => {
+    const bh = 20;
+    const y  = BTOP + ri * (bh + BPAD);
+    for (let c = 0; c < BCOLS; c++) {
+      bricks.push({
+        x: BPAD + c * (BW + BPAD),
+        y,
+        w: BW,
+        h: bh,
+        color:  row.color,
+        dark:   row.dark,
+        cat:    row.cat,
+        label:  row.label,
+        saving: row.saving,
+        info:   row.info,
+        hp:     row.hp,
+        maxHp:  row.hp,
+        alive:  true,
+        cx:     c,
+        ri:     ri,
+        shake:  0
+      });
+    }
+  });
+}
+
+function buildBall(idx) {
+  const spd = LEVELS[idx].ballSpeed;
+  ball = {
+    x:  CW / 2,
+    y:  CH - 90,
+    vx: (Math.random() > 0.5 ? 1 : -1) * spd * 0.8,
+    vy: -spd,
+    r:  8,
+    trail: [],
+    glow: 0
+  };
+}
+
+function buildPaddle() {
+  paddle = { x: CW / 2 - 50, y: CH - 36, w: 100, h: 12 };
+}
+
+function startLevel(idx) {
+  currentLevel = idx;
+  buildLevel(idx);
+  buildBall(idx);
+  buildPaddle();
+  particles = [];
+  infoFlash = null;
+  tempSaved = 0;
+  shakeFrames = 0;
+  gameState = 'intro';
+  updateHUD();
+  highlightTab(idx);
+}
+
+function selectLevel(idx) {
+  score     = 0;
+  lives     = 3;
+  startLevel(idx);
+}
+
+// ─── INPUT ────────────────────────────────────────────────────────────────────
+let mouseX = CW / 2;
+
+function getCanvasX(clientX) {
+  const rect  = canvas.getBoundingClientRect();
+  const scale = CW / rect.width;
+  return (clientX - rect.left) * scale;
+}
+
+canvas.addEventListener('mousemove', e => { mouseX = getCanvasX(e.clientX); });
+canvas.addEventListener('touchmove', e => {
+  e.preventDefault();
+  mouseX = getCanvasX(e.touches[0].clientX);
+}, { passive: false });
+
+canvas.addEventListener('click', handleAction);
+canvas.addEventListener('touchend', e => { e.preventDefault(); handleAction(); }, { passive: false });
+
+function handleAction() {
+  if (gameState === 'intro')      { gameState = 'playing'; return; }
+  if (gameState === 'dead')       { buildBall(currentLevel); buildPaddle(); gameState = 'intro'; return; }
+  if (gameState === 'levelclear') {
+    if (currentLevel < LEVELS.length - 1) {
+      currentLevel++;
+      buildLevel(currentLevel);
+      buildBall(currentLevel);
+      buildPaddle();
+      particles = [];
+      tempSaved = 0;
+      gameState = 'intro';
+      highlightTab(currentLevel);
+      updateHUD();
+    } else {
+      gameState = 'victory';
+    }
+    return;
+  }
+  if (gameState === 'gameover') { selectLevel(0); score = 0; lives = 3; return; }
+  if (gameState === 'victory')  { selectLevel(0); score = 0; lives = 3; return; }
+}
+
+// ─── HUD ──────────────────────────────────────────────────────────────────────
+function updateHUD() {
+  document.getElementById('hud-score').textContent  = score.toLocaleString();
+  const hearts = '♥ '.repeat(lives).trim();
+  const el = document.getElementById('hud-lives');
+  el.textContent  = hearts || '—';
+  el.style.color  = lives <= 1 ? '#ef5350' : '#e8f0f8';
+
+  const alive = bricks.filter(b => b.alive).length;
+  document.getElementById('hud-bricks').textContent = alive;
+
+  document.getElementById('hud-temp').textContent = tempSaved.toFixed(2);
+
+  const lvl   = LEVELS[currentLevel];
+  const total = lvl.totalSavings;
+  const pct   = total > 0 ? Math.min(100, (tempSaved / total) * 100) : 0;
+  document.getElementById('temp-bar').style.width = pct.toFixed(1) + '%';
+  document.getElementById('bar-pct').textContent  = Math.round(pct) + '%';
+}
+
+function highlightTab(idx) {
+  document.querySelectorAll('.level-tab').forEach((t, i) => {
+    t.classList.toggle('active', i === idx);
+  });
+}
+
+// ─── PARTICLES ────────────────────────────────────────────────────────────────
+function spawnParticles(x, y, color, n, speed = 3) {
+  for (let i = 0; i < n; i++) {
+    const a  = Math.random() * Math.PI * 2;
+    const sp = speed * (0.5 + Math.random());
+    particles.push({
+      x, y,
+      vx: Math.cos(a) * sp,
+      vy: Math.sin(a) * sp,
+      life: 1,
+      r:    2 + Math.random() * 3,
+      color
+    });
+  }
+}
+
+function spawnTextParticle(x, y, text, color) {
+  particles.push({ x, y, vx: 0, vy: -1.2, life: 1, r: 0, text, color, isText: true });
+}
+
+// ─── PHYSICS ──────────────────────────────────────────────────────────────────
+function step(dt) {
+  // paddle follow mouse
+  const target = mouseX - paddle.w / 2;
+  paddle.x += (target - paddle.x) * 0.25;
+  paddle.x  = Math.max(0, Math.min(CW - paddle.w, paddle.x));
+
+  // ball trail
+  ball.trail.push({ x: ball.x, y: ball.y });
+  if (ball.trail.length > 10) ball.trail.shift();
+  ball.glow = Math.max(0, ball.glow - 0.05);
+
+  // move
+  ball.x += ball.vx * dt;
+  ball.y += ball.vy * dt;
+
+  // walls
+  if (ball.x - ball.r < 0)  { ball.x = ball.r;      ball.vx =  Math.abs(ball.vx); }
+  if (ball.x + ball.r > CW) { ball.x = CW - ball.r; ball.vx = -Math.abs(ball.vx); }
+  if (ball.y - ball.r < 0)  { ball.y = ball.r;       ball.vy =  Math.abs(ball.vy); }
+
+  // lost
+  if (ball.y - ball.r > CH + 10) {
+    lives--;
+    shakeFrames = 20;
+    spawnParticles(ball.x, CH - 10, '#ef5350', 20, 4);
+    updateHUD();
+    if (lives <= 0) { gameState = 'gameover'; }
+    else            { gameState = 'dead'; }
+    return;
+  }
+
+  // paddle collision
+  if (
+    ball.vy > 0 &&
+    ball.y + ball.r >= paddle.y &&
+    ball.y + ball.r <= paddle.y + paddle.h + 4 &&
+    ball.x >= paddle.x - 4 &&
+    ball.x <= paddle.x + paddle.w + 4
+  ) {
+    ball.vy = -Math.abs(ball.vy);
+    const rel = (ball.x - (paddle.x + paddle.w / 2)) / (paddle.w / 2);
+    ball.vx   = rel * LEVELS[currentLevel].ballSpeed * 1.2;
+    ball.glow = 1;
+    spawnParticles(ball.x, paddle.y, '#4fc3f7', 6, 2);
+  }
+
+  // brick collision
+  bricks.forEach(b => {
+    if (!b.alive) return;
+    const nx = Math.max(b.x, Math.min(ball.x, b.x + b.w));
+    const ny = Math.max(b.y, Math.min(ball.y, b.y + b.h));
+    const dx = ball.x - nx, dy = ball.y - ny;
+    if (dx * dx + dy * dy > ball.r * ball.r) return;
+
+    // which side?
+    const overlapL = ball.x + ball.r - b.x;
+    const overlapR = b.x + b.w - (ball.x - ball.r);
+    const overlapT = ball.y + ball.r - b.y;
+    const overlapB = b.y + b.h - (ball.y - ball.r);
+    const minH = Math.min(overlapL, overlapR);
+    const minV = Math.min(overlapT, overlapB);
+    if (minH < minV) ball.vx *= -1; else ball.vy *= -1;
+
+    ball.glow = 0.8;
+    b.hp--;
+    b.shake = 8;
+
+    if (b.hp <= 0) {
+      b.alive = false;
+      const pts = 10 + (b.maxHp > 1 ? 20 : 0);
+      score     += pts * (currentLevel + 1);
+      if (b.saving > 0) {
+        tempSaved += b.saving;
+        spawnTextParticle(b.x + b.w / 2, b.y, `−${b.saving.toFixed(2)}°C`, '#4fc3f7');
+        bgPulse = 1;
+      }
+      spawnParticles(b.x + b.w / 2, b.y + b.h / 2, b.color, 12, 3.5);
+      infoFlash = { text: b.info, cat: b.cat, color: b.color, life: 180 };
+      updateHUD();
+    } else {
+      spawnParticles(b.x + b.w / 2, b.y + b.h / 2, b.color, 5, 2);
+    }
+  });
+
+  // win check
+  const breakable = bricks.filter(b => b.cat !== 'committed');
+  if (breakable.length > 0 && breakable.every(b => !b.alive)) {
+    gameState = 'levelclear';
+  }
+}
+
+// ─── DRAW ─────────────────────────────────────────────────────────────────────
+function draw() {
+  // shake
+  ctx.save();
+  if (shakeFrames > 0) {
+    shakeFrames--;
+    ctx.translate(
+      (Math.random() - 0.5) * 6 * (shakeFrames / 20),
+      (Math.random() - 0.5) * 6 * (shakeFrames / 20)
+    );
+  }
+
+  // bg
+  ctx.fillStyle = '#060a0f';
+  ctx.fillRect(0, 0, CW, CH);
+
+  // subtle grid lines
+  ctx.strokeStyle = 'rgba(255,255,255,0.025)';
+  ctx.lineWidth   = 0.5;
+  for (let y = 0; y < CH; y += 40) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(CW, y); ctx.stroke();
+  }
+
+  // bg pulse on save
+  if (bgPulse > 0) {
+    ctx.fillStyle = `rgba(79,195,247,${bgPulse * 0.06})`;
+    ctx.fillRect(0, 0, CW, CH);
+    bgPulse = Math.max(0, bgPulse - 0.04);
+  }
+
+  // year banner
+  const lvl = LEVELS[currentLevel];
+  ctx.fillStyle = 'rgba(255,255,255,0.04)';
+  ctx.fillRect(0, 0, CW, 44);
+  ctx.font        = `bold 13px 'Space Mono', monospace`;
+  ctx.fillStyle   = 'rgba(79,195,247,0.7)';
+  ctx.textAlign   = 'center';
+  ctx.fillText(`YEAR ${lvl.year}  —  BAU: +${lvl.bau.toFixed(2)}°C  —  ${lvl.desc}`, CW / 2, 27);
+
+  drawBricks();
+  drawParticles();
+  drawBall();
+  drawPaddle();
+  drawInfoFlash();
+
+  // overlays
+  if      (gameState === 'intro')      drawIntro();
+  else if (gameState === 'dead')       drawDead();
+  else if (gameState === 'levelclear') drawLevelClear();
+  else if (gameState === 'gameover')   drawGameOver();
+  else if (gameState === 'victory')    drawVictory();
+
+  ctx.restore();
+}
+
+function drawBricks() {
+  bricks.forEach(b => {
+    if (!b.alive) return;
+    const sx = b.shake ? (Math.random() - 0.5) * b.shake : 0;
+    const sy = b.shake ? (Math.random() - 0.5) * b.shake : 0;
+    if (b.shake > 0) b.shake--;
+
+    // hp overlay — dimmer if damaged
+    const alpha = b.hp < b.maxHp ? 0.6 + 0.4 * (b.hp / b.maxHp) : 1;
+    ctx.globalAlpha = alpha;
+
+    ctx.fillStyle = b.color;
+    ctx.beginPath();
+    ctx.roundRect(b.x + sx, b.y + sy, b.w, b.h, 3);
+    ctx.fill();
+
+    // bottom shadow edge
+    ctx.fillStyle = b.dark;
+    ctx.fillRect(b.x + sx, b.y + sy + b.h - 3, b.w, 3);
+
+    // top highlight
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.fillRect(b.x + sx + 1, b.y + sy + 1, b.w - 2, 3);
+
+    // hp cracks
+    if (b.hp < b.maxHp) {
+      ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+      ctx.lineWidth   = 1;
+      for (let i = 0; i < b.maxHp - b.hp; i++) {
+        ctx.beginPath();
+        ctx.moveTo(b.x + sx + 10 + i * 15, b.y + sy + 3);
+        ctx.lineTo(b.x + sx + 15 + i * 15, b.y + sy + b.h - 3);
+        ctx.stroke();
+      }
+    }
+
+    ctx.globalAlpha = 1;
+
+    // label on center col
+    if (b.cx === 4 || b.cx === 5) {
+      ctx.fillStyle = 'rgba(255,255,255,0.8)';
+      ctx.font      = `500 9px 'Inter', sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText(b.label, b.x + sx + b.w / 2, b.y + sy + b.h / 2 + 3);
+    }
+  });
+}
+
+function drawBall() {
+  // trail
+  ball.trail.forEach((pt, i) => {
+    const t = i / ball.trail.length;
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, ball.r * t * 0.9, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255,213,79,${t * 0.35})`;
+    ctx.fill();
+  });
+
+  // glow
+  if (ball.glow > 0) {
+    ctx.save();
+    ctx.shadowColor = '#ffd54f';
+    ctx.shadowBlur  = 20 * ball.glow;
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, ball.r + 4, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255,213,79,${ball.glow * 0.3})`;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  ctx.beginPath();
+  ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffe066';
+  ctx.fill();
+
+  // specular
+  ctx.beginPath();
+  ctx.arc(ball.x - 2.5, ball.y - 2.5, ball.r * 0.4, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255,255,255,0.65)';
+  ctx.fill();
+}
+
+function drawPaddle() {
+  // glow under paddle
+  ctx.save();
+  ctx.shadowColor = 'rgba(79,195,247,0.5)';
+  ctx.shadowBlur  = 12;
+  ctx.fillStyle   = '#4fc3f7';
+  ctx.beginPath();
+  ctx.roundRect(paddle.x, paddle.y, paddle.w, paddle.h, 6);
+  ctx.fill();
+  ctx.restore();
+
+  // highlight
+  ctx.fillStyle = 'rgba(255,255,255,0.3)';
+  ctx.fillRect(paddle.x + 4, paddle.y + 2, paddle.w - 8, 3);
+}
+
+function drawParticles() {
+  particles = particles.filter(p => {
+    p.x    += p.vx;
+    p.y    += p.vy;
+    p.vy   += 0.08;
+    p.life -= 0.022;
+    if (p.life <= 0) return false;
+
+    if (p.isText) {
+      ctx.globalAlpha = p.life;
+      ctx.fillStyle   = p.color;
+      ctx.font        = `bold 12px 'Space Mono', monospace`;
+      ctx.textAlign   = 'center';
+      ctx.fillText(p.text, p.x, p.y);
+      ctx.globalAlpha = 1;
+    } else {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r * p.life, 0, Math.PI * 2);
+      ctx.fillStyle = p.color + Math.floor(p.life * 255).toString(16).padStart(2, '0');
+      ctx.fill();
+    }
+    return true;
+  });
+}
+
+function drawInfoFlash() {
+  if (!infoFlash) return;
+  infoFlash.life--;
+  if (infoFlash.life <= 0) { infoFlash = null; return; }
+  const alpha = Math.min(1, infoFlash.life / 40) * Math.min(1, (infoFlash.life - 0) / 20);
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle   = 'rgba(13,21,32,0.85)';
+  ctx.beginPath();
+  ctx.roundRect(CW / 2 - 160, CH - 58, 320, 32, 6);
+  ctx.fill();
+  ctx.strokeStyle = infoFlash.color + '88';
+  ctx.lineWidth   = 1;
+  ctx.stroke();
+  ctx.fillStyle = infoFlash.color;
+  ctx.font      = `400 11px 'Space Mono', monospace`;
+  ctx.textAlign = 'center';
+  ctx.fillText(infoFlash.text, CW / 2, CH - 38);
+  ctx.globalAlpha = 1;
+}
+
+// ─── OVERLAY HELPERS ──────────────────────────────────────────────────────────
+function dimBg(alpha = 0.72) {
+  ctx.fillStyle = `rgba(6,10,15,${alpha})`;
+  ctx.fillRect(0, 0, CW, CH);
+}
+
+function overlayBox(y, h) {
+  ctx.fillStyle   = 'rgba(13,21,32,0.96)';
+  ctx.strokeStyle = 'rgba(79,195,247,0.25)';
+  ctx.lineWidth   = 1;
+  ctx.beginPath();
+  ctx.roundRect(CW / 2 - 210, y, 420, h, 10);
+  ctx.fill();
+  ctx.stroke();
+}
+
+function bigText(txt, y, color = '#e8f0f8', size = 26) {
+  ctx.font      = `700 ${size}px 'Space Mono', monospace`;
+  ctx.fillStyle = color;
+  ctx.textAlign = 'center';
+  ctx.fillText(txt, CW / 2, y);
+}
+
+function smText(txt, y, color = '#5a7a9a', size = 12) {
+  ctx.font      = `400 ${size}px 'Inter', sans-serif`;
+  ctx.fillStyle = color;
+  ctx.textAlign = 'center';
+  ctx.fillText(txt, CW / 2, y);
+}
+
+function ctaBtn(txt, y) {
+  ctx.fillStyle   = 'rgba(79,195,247,0.12)';
+  ctx.strokeStyle = 'rgba(79,195,247,0.6)';
+  ctx.lineWidth   = 1;
+  ctx.beginPath();
+  ctx.roundRect(CW / 2 - 100, y - 22, 200, 36, 6);
+  ctx.fill();
+  ctx.stroke();
+  ctx.font      = `700 12px 'Space Mono', monospace`;
+  ctx.fillStyle = '#4fc3f7';
+  ctx.textAlign = 'center';
+  ctx.fillText(txt, CW / 2, y + 2);
+}
+
+function drawIntro() {
+  dimBg(0.65);
+  const lvl = LEVELS[currentLevel];
+  overlayBox(CH / 2 - 100, 200);
+  bigText(`YEAR ${lvl.year}`, CH / 2 - 58, '#4fc3f7', 22);
+  smText(lvl.desc, CH / 2 - 30, '#8aaabb', 13);
+  smText(`BAU trajectory: +${lvl.bau.toFixed(2)}°C`, CH / 2, '#e8f0f8', 13);
+  smText(`Max savings possible: −${lvl.totalSavings.toFixed(2)}°C`, CH / 2 + 22, '#90c46a', 13);
+  smText(`Committed bricks cannot be broken`, CH / 2 + 44, '#6b7a6b', 12);
+  ctaBtn('CLICK TO LAUNCH', CH / 2 + 80);
+}
+
+function drawDead() {
+  dimBg(0.7);
+  overlayBox(CH / 2 - 80, 160);
+  bigText('BALL LOST', CH / 2 - 34, '#ef5350', 22);
+  smText(`${lives} ${lives === 1 ? 'life' : 'lives'} remaining`, CH / 2 - 6, '#e8f0f8', 13);
+  ctaBtn('CONTINUE →', CH / 2 + 56);
+}
+
+function drawLevelClear() {
+  dimBg(0.75);
+  const lvl   = LEVELS[currentLevel];
+  const final = lvl.bau - tempSaved;
+  overlayBox(CH / 2 - 120, 240);
+  bigText('LEVEL CLEAR', CH / 2 - 72, '#ffd54f', 24);
+  smText(`Year ${lvl.year} interventions cleared!`, CH / 2 - 44, '#8aaabb', 13);
+
+  smText('BAU scenario', CH / 2 - 12, '#5a7a9a', 11);
+  bigText(`+${lvl.bau.toFixed(2)}°C`, CH / 2 + 14, '#ef5350', 20);
+
+  smText('with your interventions', CH / 2 + 38, '#5a7a9a', 11);
+  bigText(`+${Math.max(0, final).toFixed(2)}°C`, CH / 2 + 64, '#4fc3f7', 20);
+
+  smText(`temperature saved: −${tempSaved.toFixed(2)}°C`, CH / 2 + 92, '#90c46a', 13);
+
+  const hasNext = currentLevel < LEVELS.length - 1;
+  ctaBtn(hasNext ? `NEXT: YEAR ${LEVELS[currentLevel + 1].year} →` : 'FINAL RESULTS →', CH / 2 + 110);
+}
+
+function drawGameOver() {
+  dimBg(0.8);
+  overlayBox(CH / 2 - 90, 180);
+  bigText('GAME OVER', CH / 2 - 42, '#ef5350', 24);
+  smText('The bricks remain. The planet warms.', CH / 2 - 12, '#8aaabb', 13);
+  smText(`Final score: ${score.toLocaleString()}`, CH / 2 + 16, '#e8f0f8', 14);
+  ctaBtn('TRY AGAIN', CH / 2 + 68);
+}
+
+function drawVictory() {
+  dimBg(0.82);
+  overlayBox(CH / 2 - 130, 260);
+  bigText('VICTORY', CH / 2 - 82, '#ffd54f', 28);
+  smText('You broke through all three eras', CH / 2 - 52, '#8aaabb', 13);
+
+  const totalBau = LEVELS.reduce((s, l) => s + l.bau, 0);
+  smText(`Combined BAU trajectory`, CH / 2 - 22, '#5a7a9a', 11);
+  bigText(`+${totalBau.toFixed(2)}°C`, CH / 2 + 4, '#ef5350', 20);
+
+  const maxSave = LEVELS.reduce((s, l) => s + l.totalSavings, 0);
+  smText(`Maximum possible savings`, CH / 2 + 30, '#5a7a9a', 11);
+  bigText(`−${maxSave.toFixed(2)}°C`, CH / 2 + 56, '#90c46a', 20);
+
+  smText(`Final score: ${score.toLocaleString()}`, CH / 2 + 84, '#ffd54f', 16);
+  smText('The future is in the policies behind each brick.', CH / 2 + 106, '#5a7a9a', 11);
+  ctaBtn('PLAY AGAIN', CH / 2 + 120);
+}
+
+// ─── GAME LOOP ────────────────────────────────────────────────────────────────
+let lastTs = 0;
+function loop(ts) {
+  const raw = (ts - lastTs) / 16.67;
+  const dt  = Math.min(raw, 3);
+  lastTs    = ts;
+
+  if (gameState === 'playing') step(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+
+// kick off
+startLevel(0);
+requestAnimationFrame(ts => { lastTs = ts; requestAnimationFrame(loop); });
+</script>
+</body>
+</html>
